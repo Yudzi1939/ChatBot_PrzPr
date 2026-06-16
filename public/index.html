@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Календарь рыбака</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f5f5; padding: 16px; }
+    .container { max-width: 600px; margin: 0 auto; }
+    
+    /* Вкладки */
+    .tabs { display: flex; gap: 8px; margin-bottom: 20px; background: white; border-radius: 12px; padding: 6px; }
+    .tab { flex: 1; text-align: center; padding: 12px; border: none; background: transparent; font-size: 16px; font-weight: 600; border-radius: 8px; cursor: pointer; }
+    .tab.fish.active { background: #1565c0; color: white; }
+    .tab.mushroom.active { background: #6d4c41; color: white; }
+    .tab.berry.active { background: #7b1fa2; color: white; }
+    
+    /* Календарь */
+    .calendar-header { background: white; border-radius: 12px; padding: 16px; margin-bottom: 12px; }
+    .month-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .month-nav button { background: #e0e0e0; border: none; width: 40px; height: 40px; border-radius: 20px; font-size: 20px; cursor: pointer; }
+    .month-title { font-size: 20px; font-weight: bold; }
+    .weekdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 8px; text-align: center; font-weight: 600; }
+    .calendar-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+    .day { background: white; aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 8px; cursor: pointer; }
+    .day.good { background: #c8e6c9; border-bottom: 3px solid #2e7d32; }
+    .day.bad { background: #ffcdd2; border-bottom: 3px solid #c62828; }
+    .day.neutral { background: #fff9c4; border-bottom: 3px solid #f9a825; }
+    .day.empty { background: transparent; cursor: default; }
+    .day-number { font-size: 18px; font-weight: bold; }
+    .day-icon { font-size: 20px; margin-top: 4px; }
+    .tooltip { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.9); color: white; padding: 12px 20px; border-radius: 24px; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+    .tooltip.show { opacity: 1; }
+    .legend { background: white; border-radius: 12px; padding: 12px; margin-top: 16px; display: flex; justify-content: space-around; font-size: 12px; }
+    .legend-item { display: flex; align-items: center; gap: 6px; }
+    .legend-color { width: 16px; height: 16px; border-radius: 4px; }
+    .legend-color.good { background: #c8e6c9; border-bottom: 2px solid #2e7d32; }
+    .legend-color.bad { background: #ffcdd2; border-bottom: 2px solid #c62828; }
+    .legend-color.neutral { background: #fff9c4; border-bottom: 2px solid #f9a825; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="tabs">
+    <button class="tab fish active" data-tab="fish">🐟 Рыбалка</button>
+    <button class="tab mushroom" data-tab="mushroom">🍄 Грибы</button>
+    <button class="tab berry" data-tab="berry">🫐 Ягоды</button>
+  </div>
+  <div class="calendar-header">
+    <div class="month-nav">
+      <button id="prevMonth">←</button>
+      <span id="monthTitle" class="month-title"></span>
+      <button id="nextMonth">→</button>
+    </div>
+    <div class="weekdays">
+      <div>Пн</div><div>Вт</div><div>Ср</div><div>Чт</div><div>Пт</div><div>Сб</div><div>Вс</div>
+    </div>
+    <div id="calendarDays" class="calendar-days"></div>
+  </div>
+  <div class="legend">
+    <div class="legend-item"><div class="legend-color good"></div><span>Хороший день</span></div>
+    <div class="legend-item"><div class="legend-color neutral"></div><span>Средний день</span></div>
+    <div class="legend-item"><div class="legend-color bad"></div><span>Плохой день</span></div>
+  </div>
+</div>
+<div id="tooltip" class="tooltip"></div>
+
+<script>
+  let currentDate = new Date();
+  currentDate.setHours(0,0,0,0);
+  let currentTab = 'fish';
+
+  function getDayStatus(tab, year, month, day) {
+    if (tab === 'fish') {
+      if ([1,5,10,15,20,25,28].includes(day)) return 'good';
+      if ([14,15,16].includes(day)) return 'bad';
+      return 'neutral';
+    }
+    if (tab === 'mushroom') {
+      if ([3,8,13,18,23,28].includes(day)) return 'good';
+      if ([1,2,29,30,31].includes(day)) return 'bad';
+      return 'neutral';
+    }
+    if (tab === 'berry') {
+      if (day >= 10 && day <= 20) return 'good';
+      if (day <= 5 || day >= 25) return 'bad';
+      return 'neutral';
+    }
+    return 'neutral';
+  }
+
+  function getDayIcon(tab, status) {
+    if (tab === 'fish') return status === 'good' ? '🎣' : (status === 'bad' ? '⚠️' : '🐟');
+    if (tab === 'mushroom') return status === 'good' ? '🍄' : (status === 'bad' ? '❌' : '🍄‍🟫');
+    return status === 'good' ? '🫐' : (status === 'bad' ? '❌' : '🍓');
+  }
+
+  function renderCalendar() {
+    const year = currentDate.getFullYear();
+    const month = currentDate.getMonth();
+    const monthNames = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+    document.getElementById('monthTitle').textContent = `${monthNames[month]} ${year}`;
+    
+    const firstDay = new Date(year, month, 1);
+    let startOffset = firstDay.getDay();
+    startOffset = startOffset === 0 ? 6 : startOffset - 1;
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    
+    const calendarDiv = document.getElementById('calendarDays');
+    calendarDiv.innerHTML = '';
+    
+    for (let i = 0; i < startOffset; i++) {
+      const empty = document.createElement('div');
+      empty.className = 'day empty';
+      calendarDiv.appendChild(empty);
+    }
+    
+    for (let day = 1; day <= daysInMonth; day++) {
+      const status = getDayStatus(currentTab, year, month, day);
+      const icon = getDayIcon(currentTab, status);
+      const dayDiv = document.createElement('div');
+      dayDiv.className = `day ${status}`;
+      dayDiv.innerHTML = `<div class="day-number">${day}</div><div class="day-icon">${icon}</div>`;
+      dayDiv.onclick = () => {
+        const tooltip = document.getElementById('tooltip');
+        tooltip.textContent = `${day}.${month+1}.${year} — ${status === 'good' ? '✅ Отличный день!' : status === 'bad' ? '❌ Неудачный день' : '⚠️ Средний день'}`;
+        tooltip.classList.add('show');
+        setTimeout(() => tooltip.classList.remove('show'), 2000);
+      };
+      calendarDiv.appendChild(dayDiv);
+    }
+  }
+
+  document.querySelectorAll('.tab').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentTab = btn.dataset.tab;
+      renderCalendar();
+    };
+  });
+  
+  document.getElementById('prevMonth').onclick = () => { currentDate.setMonth(currentDate.getMonth() - 1); renderCalendar(); };
+  document.getElementById('nextMonth').onclick = () => { currentDate.setMonth(currentDate.getMonth() + 1); renderCalendar(); };
+  
+  renderCalendar();
+</script>
+</body>
+</html>
