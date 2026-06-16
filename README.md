@@ -27,3 +27,8 @@ Telegram-бот с интерактивным календарём сезонн�
 После прописать в cmd в папке "fishing-calendar-bot" эти две команды:
 	npm run build
 	npm start
+
+### 2. Запуск бота в Telegram
+
+Тег бота @fishing-calendar-bot
+Можно также создать туннель в Tuna или попросить у меня ссылку на него)
